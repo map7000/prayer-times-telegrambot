@@ -7,8 +7,8 @@ location and preferred calculation method, directly inside Telegram.
 
 - **Location-based prayer times** — users share a location and the bot looks up
   the IANA timezone and prayer times.
-- **Custom calculation methods** — choose from the methods exposed by the
-  timeskeeper API.
+- **Custom calculation methods** — choose from the supported calculation
+  methods.
 - **Simple and ad-free** — no additional app to install.
 - **Accessible anywhere** — works on any device with Telegram.
 - **Usage events** — user, location and command events are persisted to

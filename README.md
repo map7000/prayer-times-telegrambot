@@ -9,6 +9,8 @@ location and preferred calculation method, directly inside Telegram.
   the IANA timezone and prayer times.
 - **Custom calculation methods** — choose from the supported calculation
   methods.
+- **Saved preferences** — the user's location and calculation method are stored
+  by timeskeeper and shared across clients.
 - **Simple and ad-free** — no additional app to install.
 - **Accessible anywhere** — works on any device with Telegram.
 - **Usage events** — user, location and command events are persisted to
@@ -18,8 +20,14 @@ location and preferred calculation method, directly inside Telegram.
 
 The bot calls
 [`prayer-times-timeskeeper`](https://github.com/map7000/prayer-times-timeskeeper)
-for prayer times and timezone lookups. Request/response types come from
-[`prayer-times-openapi`](https://github.com/map7000/prayer-times-openapi).
+for prayer times, timezone lookups and per-user preferences. User preferences
+are keyed by `TELEGRAM:<chatId>` in timeskeeper, so a web client can later link
+the same user through the shared identity API. Request/response types come from
+[`prayer-times-openapi`](https://github.com/map7000/prayer-times-openapi). The
+bot's own PostgreSQL database stores only usage events and rate-limit counters.
+
+Existing bot users must share their location once after upgrading: preferences
+that were stored in the bot's old `users` table are not migrated automatically.
 
 ## Build
 
@@ -39,15 +47,16 @@ Then build the bot:
 
 ## Run
 
-The bot requires a Telegram bot token and a PostgreSQL database.
+The bot requires a Telegram bot token and a PostgreSQL database (for events and
+rate-limit counters). User preferences live in timeskeeper.
 
 ```sh
 export BOT_TOKEN=...
-export DATABASE_URL=jdbc:postgresql://localhost:5432/postgres
+export DATABASE_URL=jdbc:postgresql://localhost:5432/prayingtimes
 export DATABASE_USERNAME=postgres
 export DATABASE_PASSWORD=postgres
 export TIMESKEEPER_URL=http://localhost:8080/api/prayer-times
-export LOCATION_URL=http://localhost:8080/api/location
+export USERS_URL=http://localhost:8080/api/users
 
 java -jar target/prayer-times-telegrambot-1.0.0-SNAPSHOT.jar
 ```
@@ -56,8 +65,8 @@ java -jar target/prayer-times-telegrambot-1.0.0-SNAPSHOT.jar
 | --- | --- | --- |
 | `BOT_TOKEN` | — (required) | Telegram bot token |
 | `TIMESKEEPER_URL` | `http://localhost:8080/api/prayer-times` | Timeskeeper prayer times endpoint |
-| `LOCATION_URL` | `http://localhost:8080/api/location` | Timeskeeper location endpoint |
-| `DATABASE_URL` | `jdbc:postgresql://localhost:5432/postgres` | PostgreSQL JDBC URL |
+| `USERS_URL` | `http://localhost:8080/api/users` | Timeskeeper user preferences endpoint |
+| `DATABASE_URL` | `jdbc:postgresql://localhost:5432/prayingtimes` | PostgreSQL JDBC URL |
 | `DATABASE_USERNAME` | `postgres` | Database user |
 | `DATABASE_PASSWORD` | `postgres` | Database password |
 

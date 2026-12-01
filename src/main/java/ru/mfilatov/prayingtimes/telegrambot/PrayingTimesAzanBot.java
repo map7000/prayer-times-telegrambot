@@ -22,12 +22,11 @@ import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 import org.telegram.telegrambots.meta.generics.TelegramClient;
 import ru.mfilatov.prayingtimes.models.PrayerTimesCalculationMethod;
-import ru.mfilatov.prayingtimes.telegrambot.clients.LocationClient;
+import ru.mfilatov.prayingtimes.models.dto.UserPreferencesResponse;
 import ru.mfilatov.prayingtimes.telegrambot.clients.TimesClient;
+import ru.mfilatov.prayingtimes.telegrambot.clients.UserClient;
 import ru.mfilatov.prayingtimes.telegrambot.counter.RateLimiterService;
-import ru.mfilatov.prayingtimes.telegrambot.entities.User;
 import ru.mfilatov.prayingtimes.telegrambot.events.EventHandler;
-import ru.mfilatov.prayingtimes.telegrambot.repositories.UserRepository;
 
 @Slf4j
 @Component
@@ -36,9 +35,8 @@ public class PrayingTimesAzanBot
 
   private final TelegramClient telegramClient;
   private final TimesClient timesClient;
-  private final LocationClient locationClient;
+  private final UserClient users;
   private final EventHandler events;
-  private final UserRepository users;
   private final RateLimiterService rateLimiter;
   private final String botToken;
 
@@ -46,13 +44,11 @@ public class PrayingTimesAzanBot
 
   public PrayingTimesAzanBot(
       TimesClient timesClient,
-      LocationClient locationClient,
       EventHandler events,
-      UserRepository users,
+      UserClient users,
       RateLimiterService rateLimiter,
       @Value("${BOT_TOKEN}") String token) {
     this.timesClient = timesClient;
-    this.locationClient = locationClient;
     this.events = events;
     this.users = users;
     this.rateLimiter = rateLimiter;
@@ -100,23 +96,12 @@ public class PrayingTimesAzanBot
     }
 
     if (update.hasMessage() && update.getMessage().hasLocation()) {
-      var user = users.findByTelegramId(chatId);
-      if (Objects.isNull(user)) {
+      var location = update.getMessage().getLocation();
+      if (users.getPreferences(chatId).isEmpty()) {
         events.newUser(chatId);
-        user = new User();
-        user.setTelegramId(chatId);
-        user.setMethod(PrayerTimesCalculationMethod.MWL);
       }
 
-      user.setLatitude(update.getMessage().getLocation().getLatitude());
-      user.setLongitude(update.getMessage().getLocation().getLongitude());
-
-      var timezone = locationClient.getTimezone(user.getLatitude(), user.getLongitude());
-      if (Objects.nonNull(timezone.getBody())) {
-        user.setTimezone(timezone.getBody().timezone());
-      }
-
-      users.save(user);
+      var user = users.saveLocation(chatId, location.getLatitude(), location.getLongitude());
       events.changeLocation(chatId);
 
       sendMessage(chatId, getPrayingTimes(user));
@@ -143,13 +128,13 @@ public class PrayingTimesAzanBot
 
   private void sendPrayerTimes(Long chatId) {
     events.timesRequest(chatId);
-    var user = users.findByTelegramId(chatId);
-    if (Objects.isNull(user)) {
+    var user = users.getPreferences(chatId);
+    if (user.isEmpty()) {
       sendMessage(chatId, "🕋Please share your location to get prayer times.");
       return;
     }
 
-    sendMessage(chatId, getPrayingTimes(user));
+    sendMessage(chatId, getPrayingTimes(user.get()));
   }
 
   private void sendDefaultMessage(Long chatId, String description) {
@@ -170,23 +155,28 @@ public class PrayingTimesAzanBot
     var method = text.replace("/set_method_", "");
     if (Arrays.stream(PrayerTimesCalculationMethod.values())
         .anyMatch(a -> a.name().equals(method))) {
-      var user = users.findByTelegramId(chatId);
-      user.setMethod(PrayerTimesCalculationMethod.fromName(method));
-      users.save(user);
+      if (users.getPreferences(chatId).isEmpty()) {
+        events.newUser(chatId);
+      }
+      users.setMethod(chatId, PrayerTimesCalculationMethod.fromName(method));
       sendMessage(chatId, "Calculation method was successfully set");
     } else {
       sendMessage(chatId, "Unknown calculation method");
     }
   }
 
-  private String getPrayingTimes(User user) {
+  private String getPrayingTimes(UserPreferencesResponse user) {
+    if (user.latitude() == null || user.longitude() == null || user.timezone() == null) {
+      return "🕋Please share your location to get prayer times.";
+    }
+
     var response =
         timesClient.getTimes(
             LocalDate.now().toString(),
-            user.getLatitude(),
-            user.getLongitude(),
-            user.getMethod(),
-            user.getTimezone());
+            user.latitude(),
+            user.longitude(),
+            user.method(),
+            user.timezone());
     if (Objects.isNull(response.getBody())) {
       return "Unknown Error";
     }
@@ -196,8 +186,8 @@ public class PrayingTimesAzanBot
         "Date: %s\nTimezone: %s\nMethod: %s\nImsak:\t%s\nFajr:\t%s\nSunrise:\t%s\n"
             + "Dhuhr:\t%s\nAsr:\t%s\nSunset:\t%s\nMaghrib:\t%s\nIsha:\t%s,\nMidnight:\t%s",
         LocalDate.now().toString(),
-        user.getTimezone(),
-        user.getMethod().getDescription(),
+        user.timezone(),
+        user.method().getDescription(),
         times.data().imsak(),
         times.data().fajr(),
         times.data().sunrise(),

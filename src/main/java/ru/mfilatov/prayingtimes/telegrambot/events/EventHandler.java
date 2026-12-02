@@ -4,65 +4,70 @@
 */
 package ru.mfilatov.prayingtimes.telegrambot.events;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.util.EnumMap;
+import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import ru.mfilatov.prayingtimes.telegrambot.entities.Event;
-import ru.mfilatov.prayingtimes.telegrambot.repositories.EventRepository;
 
+/** Records bot activity as Prometheus counters instead of persisting it to a database. */
+@Slf4j
 @Service
 public class EventHandler {
-  private static final int MAX_DESCRIPTION_LENGTH = 255;
 
-  private final EventRepository events;
+  static final String METRIC_NAME = "prayer_times_bot_events";
 
-  EventHandler(EventRepository events) {
-    this.events = events;
+  private final Map<EventType, Counter> counters = new EnumMap<>(EventType.class);
+
+  EventHandler(MeterRegistry registry) {
+    for (EventType type : EventType.values()) {
+      counters.put(
+          type,
+          Counter.builder(METRIC_NAME)
+              .description("Telegram bot events by type")
+              .tag("type", type.name())
+              .register(registry));
+    }
   }
 
   public void newUser(Long chatId) {
-    saveEvent(EventType.NEW_USER, chatId);
+    record(EventType.NEW_USER, chatId, null);
   }
 
   public void changeLocation(Long chatId) {
-    saveEvent(EventType.CHANGE_LOCATION, chatId);
+    record(EventType.CHANGE_LOCATION, chatId, null);
   }
 
   public void timesRequest(Long chatId) {
-    saveEvent(EventType.TIMES_REQUEST, chatId);
+    record(EventType.TIMES_REQUEST, chatId, null);
   }
 
   public void help(Long chatId) {
-    saveEvent(EventType.HELP, chatId);
+    record(EventType.HELP, chatId, null);
   }
 
   public void start(Long chatId) {
-    saveEvent(EventType.START, chatId);
+    record(EventType.START, chatId, null);
+  }
+
+  public void rateLimited(Long chatId) {
+    record(EventType.RATE_LIMITED, chatId, null);
   }
 
   public void error(Long chatId, String description) {
-    saveEvent(EventType.ERROR, chatId, description);
+    log.warn("Bot error for chat {}: {}", chatId, description);
+    record(EventType.ERROR, chatId, description);
   }
 
   public void unknownCommand(Long chatId, String description) {
-    saveEvent(EventType.UNKNOWN_COMMAND, chatId, description);
+    record(EventType.UNKNOWN_COMMAND, chatId, description);
   }
 
-  private void saveEvent(EventType eventType, Long chatId, String description) {
-    var event = new Event();
-    event.setEventType(eventType);
-    event.setChatId(chatId);
-    event.setDescription(truncate(description));
-    event.setTimestamp(System.currentTimeMillis());
-    events.save(event);
-  }
-
-  private static String truncate(String description) {
-    if (description == null || description.length() <= MAX_DESCRIPTION_LENGTH) {
-      return description;
+  private void record(EventType type, Long chatId, String description) {
+    counters.get(type).increment();
+    if (description != null && !description.isBlank()) {
+      log.debug("Event {} for chat {}: {}", type, chatId, description);
     }
-    return description.substring(0, MAX_DESCRIPTION_LENGTH);
-  }
-
-  private void saveEvent(EventType eventType, Long chatId) {
-    saveEvent(eventType, chatId, "");
   }
 }

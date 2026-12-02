@@ -5,29 +5,27 @@
 package ru.mfilatov.prayingtimes.telegrambot.counter;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
-import ru.mfilatov.prayingtimes.telegrambot.entities.Counter;
-import ru.mfilatov.prayingtimes.telegrambot.repositories.CounterRepository;
 
 class RateLimiterServiceTest {
 
   private static final long CHAT_ID = 7L;
+  private static final long OTHER_CHAT_ID = 8L;
   private static final int MAX_REQUESTS = 10;
+
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+  private final MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+  private final RateLimiterService limiter = new RateLimiterService(registry, clock);
 
   @Test
   void allowsTenRequestsPerMinuteAndBlocksTheEleventh() {
-    RateLimiterService limiter = limiterWithInMemoryStorage();
-
     for (int request = 1; request <= MAX_REQUESTS; request++) {
       assertThat(limiter.isRateLimited(CHAT_ID)).as("request %d", request).isFalse();
     }
@@ -37,72 +35,83 @@ class RateLimiterServiceTest {
 
   @Test
   void blockedRequestsDoNotAdvanceTheCounter() {
-    Map<Long, Counter> storage = new HashMap<>();
-    CounterRepository repository = inMemoryRepository(storage);
-    RateLimiterService limiter = new RateLimiterService(new CounterService(repository));
-    storage.put(CHAT_ID, counter(MAX_REQUESTS, System.currentTimeMillis()));
+    for (int request = 0; request < MAX_REQUESTS; request++) {
+      limiter.isRateLimited(CHAT_ID);
+    }
 
     assertThat(limiter.isRateLimited(CHAT_ID)).isTrue();
-    assertThat(storage.get(CHAT_ID).getCounterValue()).isEqualTo(MAX_REQUESTS);
+    assertThat(limiter.currentCount(CHAT_ID)).isEqualTo(MAX_REQUESTS);
   }
 
   @Test
   void resetsTheWindowOneMinuteAfterTheFirstRequest() {
-    Map<Long, Counter> storage = new HashMap<>();
-    CounterRepository repository = inMemoryRepository(storage);
-    RateLimiterService limiter = new RateLimiterService(new CounterService(repository));
-    storage.put(CHAT_ID, counter(MAX_REQUESTS, System.currentTimeMillis() - 61_000));
+    for (int request = 0; request < MAX_REQUESTS; request++) {
+      limiter.isRateLimited(CHAT_ID);
+    }
+
+    clock.advance(Duration.ofSeconds(61));
 
     assertThat(limiter.isRateLimited(CHAT_ID)).isFalse();
-    // The request that opens a new window must be counted as well.
-    assertThat(storage.get(CHAT_ID).getCounterValue()).isEqualTo(1);
+    assertThat(limiter.currentCount(CHAT_ID)).isEqualTo(1);
   }
 
   @Test
   void stillBlocksInsideTheWindow() {
-    Map<Long, Counter> storage = new HashMap<>();
-    CounterRepository repository = inMemoryRepository(storage);
-    RateLimiterService limiter = new RateLimiterService(new CounterService(repository));
-    storage.put(CHAT_ID, counter(MAX_REQUESTS, System.currentTimeMillis() - 1_000));
+    for (int request = 0; request < MAX_REQUESTS; request++) {
+      limiter.isRateLimited(CHAT_ID);
+    }
+
+    clock.advance(Duration.ofSeconds(30));
 
     assertThat(limiter.isRateLimited(CHAT_ID)).isTrue();
   }
 
   @Test
-  void anExpiredWindowDoesNotResetTheCounterWhenTheLimitIsNotReached() {
-    CounterService counter = mock(CounterService.class);
-    when(counter.getCurrentValue(anyLong())).thenReturn(MAX_REQUESTS - 1);
+  void tracksEachChatSeparately() {
+    for (int request = 0; request < MAX_REQUESTS; request++) {
+      limiter.isRateLimited(CHAT_ID);
+    }
 
-    RateLimiterService limiter = new RateLimiterService(counter);
-
-    assertThat(limiter.isRateLimited(CHAT_ID)).isFalse();
-    verify(counter).increment(CHAT_ID);
-    verify(counter, never()).reset(anyLong());
+    assertThat(limiter.isRateLimited(OTHER_CHAT_ID)).isFalse();
   }
 
-  private static RateLimiterService limiterWithInMemoryStorage() {
-    CounterRepository repository = inMemoryRepository(new HashMap<>());
-    return new RateLimiterService(new CounterService(repository));
+  @Test
+  void countsRejectedRequests() {
+    for (int request = 0; request < MAX_REQUESTS; request++) {
+      limiter.isRateLimited(CHAT_ID);
+    }
+
+    limiter.isRateLimited(CHAT_ID);
+    limiter.isRateLimited(CHAT_ID);
+
+    assertThat(registry.get("prayer_times_bot_rate_limited").counter().count()).isEqualTo(2);
   }
 
-  private static CounterRepository inMemoryRepository(Map<Long, Counter> storage) {
-    CounterRepository repository = mock(CounterRepository.class);
-    when(repository.findById(anyLong()))
-        .thenAnswer(invocation -> Optional.ofNullable(storage.get(invocation.getArgument(0))));
-    when(repository.save(any(Counter.class)))
-        .thenAnswer(
-            invocation -> {
-              Counter saved = invocation.getArgument(0);
-              storage.put(saved.getChatId(), saved);
-              return saved;
-            });
-    return repository;
-  }
+  private static final class MutableClock extends Clock {
 
-  private static Counter counter(int value, long initialTime) {
-    Counter counter = new Counter(CHAT_ID);
-    counter.setCounterValue(value);
-    counter.setInitialTime(initialTime);
-    return counter;
+    private Instant instant;
+
+    private MutableClock(Instant instant) {
+      this.instant = instant;
+    }
+
+    private void advance(Duration duration) {
+      instant = instant.plus(duration);
+    }
+
+    @Override
+    public ZoneId getZone() {
+      return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+      return this;
+    }
+
+    @Override
+    public Instant instant() {
+      return instant;
+    }
   }
 }

@@ -11,5 +11,6 @@ public enum EventType {
   HELP,
   START,
   ERROR,
-  UNKNOWN_COMMAND
+  UNKNOWN_COMMAND,
+  RATE_LIMITED
 }

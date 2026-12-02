@@ -5,36 +5,23 @@
 package ru.mfilatov.prayingtimes.telegrambot.events;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-import org.junit.jupiter.api.BeforeEach;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.mockito.ArgumentCaptor;
-import ru.mfilatov.prayingtimes.telegrambot.entities.Event;
-import ru.mfilatov.prayingtimes.telegrambot.repositories.EventRepository;
 
 class EventHandlerTest {
 
   private static final long CHAT_ID = 99L;
 
-  private final EventRepository repository = mock(EventRepository.class);
-  private final EventHandler handler = new EventHandler(repository);
-
-  @BeforeEach
-  void saveReturnsItsArgument() {
-    when(repository.save(any(Event.class))).thenAnswer(invocation -> invocation.getArgument(0));
-  }
+  private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+  private final EventHandler handler = new EventHandler(registry);
 
   @ParameterizedTest
   @EnumSource(
       value = EventType.class,
-      names = {"NEW_USER", "CHANGE_LOCATION", "TIMES_REQUEST", "HELP", "START"})
+      names = {"NEW_USER", "CHANGE_LOCATION", "TIMES_REQUEST", "HELP", "START", "RATE_LIMITED"})
   void recordsCommandsWithoutADescription(EventType eventType) {
     switch (eventType) {
       case NEW_USER -> handler.newUser(CHAT_ID);
@@ -42,45 +29,40 @@ class EventHandlerTest {
       case TIMES_REQUEST -> handler.timesRequest(CHAT_ID);
       case HELP -> handler.help(CHAT_ID);
       case START -> handler.start(CHAT_ID);
+      case RATE_LIMITED -> handler.rateLimited(CHAT_ID);
       default -> throw new IllegalArgumentException("Unsupported event type: " + eventType);
     }
 
-    Event saved = savedEvent();
-    assertThat(saved.getEventType()).isEqualTo(eventType);
-    assertThat(saved.getChatId()).isEqualTo(CHAT_ID);
-    assertThat(saved.getDescription()).isEmpty();
-    assertThat(saved.getTimestamp()).isNotNull();
+    assertThat(count(eventType)).isEqualTo(1);
   }
 
   @Test
-  void recordsErrorsWithTheirDescription() {
+  void recordsErrors() {
     handler.error(CHAT_ID, "provider unavailable");
 
-    Event saved = savedEvent();
-    assertThat(saved.getEventType()).isEqualTo(EventType.ERROR);
-    assertThat(saved.getDescription()).isEqualTo("provider unavailable");
+    assertThat(count(EventType.ERROR)).isEqualTo(1);
   }
 
   @Test
-  void recordsUnknownCommandsWithTheirDescription() {
+  void recordsUnknownCommands() {
     handler.unknownCommand(CHAT_ID, "/does-not-exist");
 
-    Event saved = savedEvent();
-    assertThat(saved.getEventType()).isEqualTo(EventType.UNKNOWN_COMMAND);
-    assertThat(saved.getDescription()).isEqualTo("/does-not-exist");
+    assertThat(count(EventType.UNKNOWN_COMMAND)).isEqualTo(1);
   }
 
   @Test
-  void eachCallSavesExactlyOneEvent() {
+  void countsEveryOccurrence() {
     handler.newUser(CHAT_ID);
     handler.newUser(CHAT_ID);
 
-    verify(repository, times(2)).save(any(Event.class));
+    assertThat(count(EventType.NEW_USER)).isEqualTo(2);
   }
 
-  private Event savedEvent() {
-    ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
-    verify(repository).save(captor.capture());
-    return captor.getValue();
+  private double count(EventType type) {
+    return registry
+        .get(EventHandler.METRIC_NAME)
+        .tag("type", type.name())
+        .counter()
+        .count();
   }
 }

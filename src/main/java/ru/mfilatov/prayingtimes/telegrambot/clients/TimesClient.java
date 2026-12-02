@@ -18,7 +18,7 @@ public class TimesClient {
 
   public TimesClient(
       RestClient.Builder restClientBuilder,
-      @Value("${api.timeskeeper.url:localhost:8080/api/prayer-times}") String baseUrl) {
+      @Value("${api.timeskeeper.url:http://localhost:8080/api/prayer-times}") String baseUrl) {
     this.restClient = restClientBuilder.baseUrl(baseUrl).build();
   }
 

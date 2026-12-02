@@ -19,7 +19,12 @@ import ru.mfilatov.prayingtimes.models.dto.UserPreferencesResponse;
 @Component
 public class UserClient {
 
+  private static final String API_KEY_HEADER = "X-Internal-Api-Key";
+
   private final RestClient restClient;
+
+  @Value("${internal.api.key:}")
+  private String apiKey;
 
   public UserClient(
       RestClient.Builder restClientBuilder,
@@ -33,6 +38,7 @@ public class UserClient {
           restClient
               .get()
               .uri("/{type}/{externalId}", IdentityType.TELEGRAM, telegramId)
+              .header(API_KEY_HEADER, apiKey)
               .retrieve()
               .body(UserPreferencesResponse.class));
     } catch (HttpClientErrorException.NotFound e) {
@@ -53,6 +59,7 @@ public class UserClient {
     return restClient
         .put()
         .uri("/{type}/{externalId}", IdentityType.TELEGRAM, telegramId)
+        .header(API_KEY_HEADER, apiKey)
         .contentType(MediaType.APPLICATION_JSON)
         .body(request)
         .retrieve()

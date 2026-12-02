@@ -11,13 +11,13 @@ import ru.mfilatov.prayingtimes.models.PrayerTimesCalculationMethod;
 public class Constants {
   public static final String HELP_MESSAGE =
       """
-            **Help Menu**
+            Help Menu
 
             Here are the available commands:
             /start - Show the main menu
             /help - Get help and instructions
             /prayertimes - Get prayer times for your location
-            /set_method - Set calculation method
+            /set_method_<name> - Set calculation method (see /get_methods)
             /get_methods - Get possible calculation methods
 
             To get started, share your location and choose a calculation method.
@@ -35,7 +35,7 @@ public class Constants {
             /start - Show this menu
             /help - Get help and instructions
             /prayertimes - Get prayer times for your location
-            /set_method - Set calculation method
+            /set_method_<name> - Set calculation method
             /get_methods - Get possible calculation methods""";
 
   public static final String POSSIBLE_CALCULATION_METHODS =

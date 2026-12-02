@@ -54,7 +54,8 @@ class RateLimiterServiceTest {
     storage.put(CHAT_ID, counter(MAX_REQUESTS, System.currentTimeMillis() - 61_000));
 
     assertThat(limiter.isRateLimited(CHAT_ID)).isFalse();
-    assertThat(storage.get(CHAT_ID).getCounterValue()).isZero();
+    // The request that opens a new window must be counted as well.
+    assertThat(storage.get(CHAT_ID).getCounterValue()).isEqualTo(1);
   }
 
   @Test

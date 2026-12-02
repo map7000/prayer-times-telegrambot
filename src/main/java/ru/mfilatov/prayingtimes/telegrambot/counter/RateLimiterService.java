@@ -25,6 +25,7 @@ public class RateLimiterService {
 
     if (System.currentTimeMillis() - counter.getInitialTime(chatId) > RATE_LIMIT_TIME_WINDOW) {
       counter.reset(chatId);
+      counter.increment(chatId);
       return false;
     }
 

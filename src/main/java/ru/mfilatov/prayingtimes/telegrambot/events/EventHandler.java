@@ -10,6 +10,8 @@ import ru.mfilatov.prayingtimes.telegrambot.repositories.EventRepository;
 
 @Service
 public class EventHandler {
+  private static final int MAX_DESCRIPTION_LENGTH = 255;
+
   private final EventRepository events;
 
   EventHandler(EventRepository events) {
@@ -48,9 +50,16 @@ public class EventHandler {
     var event = new Event();
     event.setEventType(eventType);
     event.setChatId(chatId);
-    event.setDescription(description);
+    event.setDescription(truncate(description));
     event.setTimestamp(System.currentTimeMillis());
     events.save(event);
+  }
+
+  private static String truncate(String description) {
+    if (description == null || description.length() <= MAX_DESCRIPTION_LENGTH) {
+      return description;
+    }
+    return description.substring(0, MAX_DESCRIPTION_LENGTH);
   }
 
   private void saveEvent(EventType eventType, Long chatId) {

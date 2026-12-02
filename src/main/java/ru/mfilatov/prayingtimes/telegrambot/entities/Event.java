@@ -25,6 +25,11 @@ public class Event {
 
   private Long timestamp;
   private Long chatId;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 32)
   private EventType eventType;
+
+  @Column(length = 255)
   private String description;
 }

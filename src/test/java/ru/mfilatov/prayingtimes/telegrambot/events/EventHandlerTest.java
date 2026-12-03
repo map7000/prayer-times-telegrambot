@@ -21,7 +21,7 @@ class EventHandlerTest {
   @ParameterizedTest
   @EnumSource(
       value = EventType.class,
-      names = {"NEW_USER", "CHANGE_LOCATION", "TIMES_REQUEST", "HELP", "START", "RATE_LIMITED"})
+      names = {"NEW_USER", "CHANGE_LOCATION", "TIMES_REQUEST", "HELP", "START"})
   void recordsCommandsWithoutADescription(EventType eventType) {
     switch (eventType) {
       case NEW_USER -> handler.newUser(CHAT_ID);
@@ -29,7 +29,6 @@ class EventHandlerTest {
       case TIMES_REQUEST -> handler.timesRequest(CHAT_ID);
       case HELP -> handler.help(CHAT_ID);
       case START -> handler.start(CHAT_ID);
-      case RATE_LIMITED -> handler.rateLimited(CHAT_ID);
       default -> throw new IllegalArgumentException("Unsupported event type: " + eventType);
     }
 

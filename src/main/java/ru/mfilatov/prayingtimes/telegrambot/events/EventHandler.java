@@ -51,10 +51,6 @@ public class EventHandler {
     record(EventType.START, chatId, null);
   }
 
-  public void rateLimited(Long chatId) {
-    record(EventType.RATE_LIMITED, chatId, null);
-  }
-
   public void error(Long chatId, String description) {
     log.warn("Bot error for chat {}: {}", chatId, description);
     record(EventType.ERROR, chatId, description);

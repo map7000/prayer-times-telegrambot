@@ -134,7 +134,6 @@ class PrayingTimesAzanBotTest {
     bot.consume(textUpdate("/start"));
 
     assertThat(sentText()).contains("Too many requests");
-    verify(events).rateLimited(CHAT_ID);
     verify(users, never()).getPreferences(anyLong());
   }
 

@@ -106,7 +106,6 @@ public class PrayingTimesAzanBot
 
     try {
       if (rateLimiter.isRateLimited(chatId)) {
-        events.rateLimited(chatId);
         sendMessage(chatId, "⚠️ Too many requests. Please try again later.");
         return;
       }

@@ -23,7 +23,7 @@ import ru.mfilatov.prayingtimes.models.PrayerTimesCalculationMethod;
 
 class UserClientTest {
 
-  private static final String BASE_URL = "http://timeskeeper:8080/api/users";
+  private static final String BASE_URL = "http://timeskeeper:8080/api/v1/users";
   private static final String PREFERENCES =
       """
       {

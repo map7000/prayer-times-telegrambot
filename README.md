@@ -53,8 +53,8 @@ the bot itself has no database.
 
 ```sh
 export BOT_TOKEN=...
-export TIMESKEEPER_URL=http://localhost:8080/api/prayer-times
-export USERS_URL=http://localhost:8080/api/users
+export TIMESKEEPER_URL=http://localhost:8080/api/v1/prayer-times
+export USERS_URL=http://localhost:8080/api/v1/users
 
 java -jar target/prayer-times-telegrambot-1.0.0-SNAPSHOT.jar
 ```
@@ -63,8 +63,8 @@ java -jar target/prayer-times-telegrambot-1.0.0-SNAPSHOT.jar
 | --- | --- | --- |
 | `BOT_TOKEN` | — (required) | Telegram bot token |
 | `SERVER_PORT` | `8080` | Port for the health and Prometheus endpoints |
-| `TIMESKEEPER_URL` | `http://localhost:8080/api/prayer-times` | Timeskeeper prayer times endpoint |
-| `USERS_URL` | `http://localhost:8080/api/users` | Timeskeeper user preferences endpoint |
+| `TIMESKEEPER_URL` | `http://localhost:8080/api/v1/prayer-times` | Timeskeeper prayer times endpoint |
+| `USERS_URL` | `http://localhost:8080/api/v1/users` | Timeskeeper user preferences endpoint |
 | `INTERNAL_API_KEY` | — | Shared key sent to timeskeeper's user endpoints |
 
 ## Metrics

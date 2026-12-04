@@ -28,7 +28,7 @@ public class UserClient {
 
   public UserClient(
       RestClient.Builder restClientBuilder,
-      @Value("${api.users.url:http://localhost:8080/api/users}") String baseUrl) {
+      @Value("${api.users.url:http://localhost:8080/api/v1/users}") String baseUrl) {
     this.restClient = restClientBuilder.baseUrl(baseUrl).build();
   }
 

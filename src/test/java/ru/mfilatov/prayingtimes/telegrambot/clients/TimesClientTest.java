@@ -20,7 +20,7 @@ import ru.mfilatov.prayingtimes.models.dto.PrayerTimesResponse;
 
 class TimesClientTest {
 
-  private static final String BASE_URL = "http://timeskeeper:8080/api/prayer-times";
+  private static final String BASE_URL = "http://timeskeeper:8080/api/v1/prayer-times";
 
   private MockRestServiceServer server;
   private TimesClient client;

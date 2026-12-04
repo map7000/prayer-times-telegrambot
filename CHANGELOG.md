@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The default timeskeeper URLs now point at its `/api/v1` routes.
 - Location updates send coordinates only; method-only updates no longer require
   a stored location.
 - The bot uses the user's timezone for "today" and tolerates timeskeeper
